@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Galaxy Battle</title>
+
+<style>
+
+body{
+margin:0;
+overflow:hidden;
+background:black;
+font-family:Arial;
+}
+
+canvas{
+display:block;
+}
+
+#ui{
+position:absolute;
+top:10px;
+left:10px;
+color:white;
+font-size:18px;
+}
+
+#gameover{
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+text-align:center;
+color:white;
+display:none;
+}
+
+button{
+padding:12px 25px;
+font-size:18px;
+cursor:pointer;
+}
+
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="ui">
+❤️ Vida: <span id="vida">100</span><br>
+👾 Enemigos: <span id="score">0</span>
+</div>
+
+<div id="gameover">
+<h1 id="textoFinal"></h1>
+<button onclick="reiniciar()">Jugar otra vez</button>
+</div>
+
+<script>
+
+const canvas=document.getElementById("game")
+const ctx=canvas.getContext("2d")
+
+canvas.width=window.innerWidth
+canvas.height=window.innerHeight
+
+let ship={
+x:canvas.width/2,
+y:canvas.height-120,
+size:25
+}
+
+let bullets=[]
+let enemies=[]
+let enemyBullets=[]
+let powers=[]
+
+let score=0
+let vida=100
+let shield=false
+
+document.getElementById("vida").innerText=vida
+
+
+// MOVIMIENTO LIBRE
+canvas.addEventListener("mousemove",(e)=>{
+ship.x=e.clientX
+ship.y=e.clientY
+})
+
+canvas.addEventListener("touchmove",(e)=>{
+ship.x=e.touches[0].clientX
+ship.y=e.touches[0].clientY
+})
+
+
+// DISPARO AUTOMÁTICO
+setInterval(()=>{
+
+bullets.push({
+x:ship.x,
+y:ship.y
+})
+
+},300)
+
+
+// CREAR ENEMIGOS
+setInterval(()=>{
+
+enemies.push({
+x:Math.random()*canvas.width,
+y:-30,
+size:20
+})
+
+},1200)
+
+
+// DISPAROS ENEMIGOS
+setInterval(()=>{
+
+enemies.forEach(e=>{
+
+enemyBullets.push({
+x:e.x,
+y:e.y
+})
+
+})
+
+},2000)
+
+
+// ESCUDO TEMPORAL
+setInterval(()=>{
+
+shield=true
+
+setTimeout(()=>{
+shield=false
+},5000)
+
+},15000)
+
+
+// GENERAR PODERES
+setInterval(()=>{
+
+let tipo=Math.floor(Math.random()*3)
+
+powers.push({
+x:Math.random()*canvas.width,
+y:-30,
+type:tipo,
+size:15
+})
+
+},8000)
+
+
+
+function game(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+
+// ESTRELLAS
+for(let i=0;i<60;i++){
+ctx.fillStyle="white"
+ctx.fillRect(Math.random()*canvas.width,Math.random()*canvas.height,2,2)
+}
+
+
+// NAVE
+ctx.fillStyle="cyan"
+
+ctx.beginPath()
+
+ctx.moveTo(ship.x,ship.y-ship.size)
+
+ctx.lineTo(ship.x-ship.size/1.5,ship.y+ship.size)
+
+ctx.lineTo(ship.x+ship.size/1.5,ship.y+ship.size)
+
+ctx.closePath()
+
+ctx.fill()
+
+
+// ESCUDO VISUAL
+if(shield){
+
+ctx.strokeStyle="blue"
+ctx.lineWidth=3
+
+ctx.beginPath()
+ctx.arc(ship.x,ship.y,ship.size+20,0,Math.PI*2)
+ctx.stroke()
+
+}
+
+
+// BALAS JUGADOR
+bullets.forEach((b,i)=>{
+
+b.y-=10
+
+ctx.fillStyle="yellow"
+ctx.fillRect(b.x-2,b.y,4,10)
+
+if(b.y<0) bullets.splice(i,1)
+
+})
+
+
+// ENEMIGOS
+enemies.forEach((e,ei)=>{
+
+e.y+=3
+
+ctx.fillStyle="red"
+
+ctx.beginPath()
+ctx.moveTo(e.x,e.y)
+ctx.lineTo(e.x-15,e.y+25)
+ctx.lineTo(e.x+15,e.y+25)
+ctx.closePath()
+ctx.fill()
+
+
+// COLISIÓN BALA
+bullets.forEach((b,bi)=>{
+
+let dx=b.x-e.x
+let dy=b.y-e.y
+let dist=Math.sqrt(dx*dx+dy*dy)
+
+if(dist<20){
+
+enemies.splice(ei,1)
+bullets.splice(bi,1)
+
+score++
+
+ship.size+=1.2
+
+document.getElementById("score").innerText=score
+
+}
+
+})
+
+})
+
+
+// BALAS ENEMIGAS
+enemyBullets.forEach((b,i)=>{
+
+b.y+=6
+
+ctx.fillStyle="orange"
+ctx.fillRect(b.x,b.y,4,10)
+
+let dx=b.x-ship.x
+let dy=b.y-ship.y
+let dist=Math.sqrt(dx*dx+dy*dy)
+
+if(dist<ship.size){
+
+enemyBullets.splice(i,1)
+
+if(!shield){
+vida-=10
+document.getElementById("vida").innerText=vida
+}
+
+}
+
+})
+
+
+// PODERES
+powers.forEach((p,pi)=>{
+
+p.y+=2
+
+if(p.type==0) ctx.fillStyle="lime"
+if(p.type==1) ctx.fillStyle="magenta"
+if(p.type==2) ctx.fillStyle="cyan"
+
+ctx.beginPath()
+ctx.arc(p.x,p.y,p.size,0,Math.PI*2)
+ctx.fill()
+
+let dx=p.x-ship.x
+let dy=p.y-ship.y
+let dist=Math.sqrt(dx*dx+dy*dy)
+
+if(dist < ship.size + p.size){
+
+activarPoder(p.type)
+
+powers.splice(pi,1)
+
+}
+
+})
+
+
+// PERDER
+if(vida<=0){
+
+document.getElementById("textoFinal").innerHTML="💀 GAME OVER"
+document.getElementById("gameover").style.display="block"
+return
+
+}
+
+
+// GANAR
+if(ship.size > canvas.width/2){
+
+document.getElementById("textoFinal").innerHTML="🏆 TU NAVE DOMINÓ LA GALAXIA"
+document.getElementById("gameover").style.display="block"
+return
+
+}
+
+requestAnimationFrame(game)
+
+}
+
+
+
+function activarPoder(tipo){
+
+// CURACIÓN
+if(tipo==0){
+
+vida+=30
+if(vida>100) vida=100
+
+document.getElementById("vida").innerText=vida
+
+explosion(ship.x,ship.y,"lime")
+
+}
+
+
+// DISPARO RÁPIDO
+if(tipo==1){
+
+explosion(ship.x,ship.y,"magenta")
+
+let rapido=setInterval(()=>{
+
+bullets.push({x:ship.x,y:ship.y})
+
+},100)
+
+setTimeout(()=>{
+clearInterval(rapido)
+},5000)
+
+}
+
+
+// MEGA DISPARO
+if(tipo==2){
+
+explosion(ship.x,ship.y,"cyan")
+
+for(let i=0;i<10;i++){
+
+bullets.push({
+x:ship.x + (Math.random()*40-20),
+y:ship.y
+})
+
+}
+
+}
+
+}
+
+
+
+function explosion(x,y,color){
+
+for(let i=0;i<20;i++){
+
+setTimeout(()=>{
+
+ctx.fillStyle=color
+
+ctx.beginPath()
+
+ctx.arc(
+x + (Math.random()*80-40),
+y + (Math.random()*80-40),
+4,
+0,
+Math.PI*2
+)
+
+ctx.fill()
+
+},i*20)
+
+}
+
+}
+
+
+function reiniciar(){
+
+location.reload()
+
+}
+
+game()
+
+</script>
+
+</body>
+</html>
